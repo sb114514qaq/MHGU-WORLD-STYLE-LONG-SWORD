@@ -1,0 +1,81 @@
+name: Build v1.3.3 No-Move-Drink
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      RUSTUP_TOOLCHAIN: nightly-2026-10-24
+      PYTHONUTF8: "1"
+      PYTHONIOENCODING: "utf-8"
+
+    steps:
+      - name: Download v1.3.3 source
+        shell: pwsh
+        run: |
+          $srcUrl = "https://github.com/hellotheworld00000/MHGU-WORLD-STYLE-LONG-SWORD/releases/download/v1.3.3/MHGU-WORLD-STYLE-LONG-SWORD-v1.3.3-source.zip"
+          Invoke-WebRequest -Uri $srcUrl -OutFile "$env:RUNNER_TEMP\src.zip"
+          Expand-Archive "$env:RUNNER_TEMP\src.zip" -DestinationPath _src -Force
+          $root = if (Test-Path "_src\01_plugins") { "_src" } else { (Get-ChildItem _src -Directory | Select-Object -First 1).FullName }
+          Get-ChildItem -Path $root -Force | Copy-Item -Destination . -Recurse -Force
+
+      - name: Disable moving drink
+        shell: pwsh
+        run: |
+          @'
+          from pathlib import Path
+          import re
+          p = Path("01_plugins/mhw_ls_rebuild/c/world_drink.inc")
+          s = p.read_text(encoding="utf-8")
+          s2 = re.sub(
+              r"static unsigned sip_kind\(unsigned i\)\s*\{.*?\n\}",
+              "static unsigned sip_kind(unsigned i)\n{\n    (void)i;\n    return 0;\n}",
+              s, count=1, flags=re.S
+          )
+          assert s2 != s, "replace sip_kind failed"
+          p.write_text(s2, encoding="utf-8")
+          '@ | python -
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Setup Rust
+        shell: pwsh
+        run: |
+          rustup toolchain install nightly-2026-10-24 --profile minimal --component rust-src
+          rustup default nightly-2026-10-24
+          cargo install cargo-mhgu-forge --version 1.5.0 --locked
+
+      - name: Setup xPack ARM GCC
+        shell: pwsh
+        run: |
+          $url = "https://github.com/xpack-dev-tools/arm-none-eabi-gcc-xpack/releases/download/v15.2.1-1.1/xpack-arm-none-eabi-gcc-15.2.1-1.1-win32-x64.zip"
+          Invoke-WebRequest -Uri $url -OutFile "$env:RUNNER_TEMP\armgcc.zip"
+          Expand-Archive "$env:RUNNER_TEMP\armgcc.zip" -DestinationPath C:\xpack -Force
+          $bin = Get-ChildItem C:\xpack -Recurse -Filter "arm-none-eabi-gcc.exe" | Select-Object -First 1 | Split-Path -Parent
+          "$bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+      - name: Download baseline & prepare
+        shell: pwsh
+        run: |
+          $baseUrl = "https://github.com/CDD0321/MHGU-WORLD-STYLE-LONG-SWORD/releases/download/v1.3/MHGU_WORLD_STYLE_v1.3_Recomp.zip"
+          Invoke-WebRequest -Uri $baseUrl -OutFile "MHGU_WORLD_STYLE_v1.3_Recomp.zip"
+          python prepare.py MHGU_WORLD_STYLE_v1.3_Recomp.zip
+
+      - name: Build
+        shell: pwsh
+        run: |
+          $env:RUSTUP_TOOLCHAIN = "nightly-2026-10-24"
+          pwsh -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
+
+      - name: Upload NRO
+        uses: actions/upload-artifact@v4
+        with:
+          name: mhw_ls_rebuild_v1.3.3_nomovedrink
+          path: 01_plugins/mhw_ls_rebuild/mhw_ls_rebuild.nro
