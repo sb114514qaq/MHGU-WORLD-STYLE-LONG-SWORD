@@ -17,7 +17,7 @@ jobs:
       - name: Download v1.3.3 source
         shell: pwsh
         run: |
-          $srcUrl = "https://github.com/hellotheworld00000/MHGU-WORLD-STYLE-LONG-SWORD/releases/download/v1.3.3/MHGU-WORLD-STYLE-LONG-SWORD-v1.3.3-source.zip"
+          $srcUrl = "https://github.com/hellotheworld00000/MHGU-WORLD-STYLE-LONG-SWORD/archive/refs/tags/v1.4.zip"
           Invoke-WebRequest -Uri $srcUrl -OutFile "$env:RUNNER_TEMP\src.zip"
           Expand-Archive "$env:RUNNER_TEMP\src.zip" -DestinationPath _src -Force
           $root = if (Test-Path "_src\01_plugins") { "_src" } else { (Get-ChildItem _src -Directory | Select-Object -First 1).FullName }
