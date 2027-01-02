@@ -12,15 +12,8 @@ static struct {
 } sip;
 static unsigned sip_kind(unsigned i)
 {
-    switch(i){
-    case 9: case 10: case 1716: case 1717: return 1;
-    case 11:case 12:case 13:case 14:case 15:case 16:case 17:case 18:
-    case 20:case 21:case 23:case 24:case 26:case 30:case 33:case 1729:return 2;
-    case 19:case 22:case 27:case 28:case 29:case 54:case 272:case 273:
-    case 303:case 304:case 305:case 363:case 1718:case 1724:return 3;
-    case 31:case 32:case 1726:return 4;
-    default:return 0;
-    }
+    (void)i;
+    return 0;
 }
 static float sip_unit(float t){return t<0?0:t>1?1:t;}
 static float sip_curve(float t){t=sip_unit(t);return t*t*(3-2*t);}
